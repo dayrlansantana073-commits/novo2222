@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tabuleiro de Questões - SAEB/SAEBE 2025</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Roboto', sans-serif;
+            background: #4A5568; /* bg-gray-700 */
+            background-image: url('https://www.transparenttextures.com/patterns/felt.png');
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+            gap: 2rem;
+            perspective: 1000px;
+        }
+
+        @media (max-width: 640px) {
+            .board {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 1rem;
+            }
+        }
+
+        .card {
+            aspect-ratio: 3 / 4;
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.8s;
+            cursor: pointer;
+            border-radius: 12px;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.2);
+        }
+
+        .card.flipped {
+            transform: rotateY(180deg);
+        }
+        
+        .card.correct {
+            transform: rotateY(180deg);
+            cursor: not-allowed;
+        }
+        
+        .card-face {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 12px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+        }
+
+        .card-front {
+            background: linear-gradient(135deg, #0D47A1, #1976D2); /* Blue gradient */
+            color: white;
+            padding: 1rem;
+        }
+        
+        .card-front-title {
+            font-weight: 900;
+            font-size: 1.75rem;
+            line-height: 1.2;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.4);
+        }
+
+        .card-back {
+            background-color: #F7FAFC; /* bg-gray-100 */
+            transform: rotateY(180deg);
+            color: #1A202C; /* bg-gray-800 */
+            flex-direction: column;
+            padding: 1rem;
+        }
+
+        .card-back-correct {
+             background: linear-gradient(135deg, #28a745, #218838); /* Green gradient */
+             color: white;
+        }
+        
+        /* Modal styles */
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 1000;
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.6);
+            align-items: center;
+            justify-content: center;
+        }
+        .modal-content {
+            background-color: #fefefe;
+            margin: auto;
+            padding: 24px;
+            border: 1px solid #888;
+            width: 90%;
+            max-width: 700px;
+            border-radius: 12px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            animation: fadeIn 0.5s;
+        }
+
+        .visual-container {
+             margin-bottom: 1rem;
+             max-height: 300px;
+             display: flex;
+             justify-content: center;
+             align-items: center;
+        }
+        
+        @keyframes fadeIn {
+          from {opacity: 0; transform: scale(0.9);}
+          to {opacity: 1; transform: scale(1);}
+        }
+
+        .option-label {
+            display: block;
+            background-color: #edf2f7;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all 0.2s ease-in-out;
+        }
+        
+        .option-label:hover {
+            background-color: #e2e8f0;
+            border-color: #cbd5e0;
+        }
+
+        input[type="radio"]:checked + .option-label {
+            background-color: #4299e1;
+            border-color: #2b6cb0;
+            color: white;
+            font-weight: bold;
+        }
+
+        .resolution {
+            display: none;
+            margin-top: 1rem;
+            padding: 1rem;
+            border-radius: 8px;
+            background-color: #E6FFFA; /* teal-100 */
+            border: 1px solid #B2F5EA; /* teal-200 */
+            color: #234E52; /* teal-800 */
+        }
+        .hint {
+            display: none;
+            margin-top: 1rem;
+            padding: 1rem;
+            border-radius: 8px;
+            background-color: #FFFBEB; /* yellow-100 */
+            border: 1px solid #FEEBC8; /* yellow-200 */
+            color: #744210; /* yellow-800 */
+        }
+    </style>
+</head>
+<body class="p-4 sm:p-8">
+    <!-- Start Screen -->
+    <div id="start-screen" class="container mx-auto max-w-2xl text-center bg-gray-100 p-8 rounded-lg shadow-2xl">
+        <h1 class="text-3xl font-black text-blue-800 mb-4">Preparação SAEB/SAESE 2025</h1>
+        <p class="text-gray-700 mb-6">
+            Olá! Vamos nos preparar para a avaliação focando nas questões que apresentaram os maiores índices de erro no último simulado. O objetivo é transformar a dificuldade em aprendizado.
+        </p>
+        <div class="mb-6">
+            <label for="player-name" class="block text-lg font-bold text-gray-800 mb-2">Digite o nome do(s) aluno(s):</label>
+            <input type="text" id="player-name" class="w-full max-w-md mx-auto p-3 border border-gray-300 rounded-lg text-center text-lg shadow-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500" placeholder="Ex: Maria e João">
+        </div>
+        <button id="start-game-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 px-8 rounded-lg transition-colors text-xl shadow-lg">
+            Começar o Desafio!
+        </button>
+    </div>
+
+    <!-- Game Container -->
+    <div id="game-container" class="container mx-auto max-w-4xl text-center hidden">
+        <h1 class="text-4xl font-black text-white mb-2">Tabuleiro de Questões</h1>
+        <h2 class="text-2xl font-bold text-blue-200 mb-8">SAEB/SAEBE 2025</h2>
+
+        <div id="game-board" class="board">
+            <!-- Cards will be generated by JavaScript -->
+        </div>
+        
+        <div id="completion-message" class="hidden mt-8 p-6 bg-green-500 text-white font-bold text-2xl rounded-lg shadow-lg">
+            <!-- Completion message will be set by JS -->
+        </div>
+    </div>
+
+    <!-- Question Modal -->
+    <div id="question-modal" class="modal">
+        <div class="modal-content">
+            <h2 class="text-xl sm:text-2xl font-bold mb-2 text-gray-800" id="modal-title"></h2>
+            <p class="text-sm font-semibold mb-4 text-red-600" id="modal-errors"></p>
+            <div id="modal-visual-container" class="visual-container">
+                 <canvas id="modal-chart"></canvas>
+                 <div id="modal-html-content"></div>
+            </div>
+            <p class="text-gray-700 font-medium mb-4" id="modal-question"></p>
+            <div id="modal-options" class="space-y-2"></div>
+            <div id="modal-hint" class="hint"></div>
+            <div id="modal-resolution" class="resolution"></div>
+            <div class="mt-6 flex justify-end space-x-4">
+                 <button id="submit-answer" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-6 rounded-lg transition-colors">
+                    Responder
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        const gameData = [
+            {
+                id: 7,
+                errorRate: 70,
+                question: 'O gráfico aponta um maior crescimento na taxa de desemprego no período de:',
+                options: [ { text: '2010 a 2011', correct: false }, { text: '2014 a 2015', correct: false }, { text: '2015 a 2016', correct: true }, { text: '2017 a 2018', correct: false } ],
+                resolution: 'A maior variação positiva ocorreu entre 2015 (6,4%) e 2016 (11,8%), representando um aumento de 5,4 pontos percentuais.',
+                hint: 'A pergunta pede o maior *crescimento*. Calcule a diferença na taxa de um ano para o outro em cada opção.',
+                chartConfig: {
+                    type: 'line',
+                    data: {
+                        labels: ['2010', '2011', '2012', '2013', '2014', '2015', '2016', '2017', '2018', '2019'],
+                        datasets: [{
+                            label: 'Taxa de Desemprego (%)',
+                            data: [7.0, 6.0, 5.5, 5.7, 6.1, 6.4, 11.8, 12.8, 12.4, 11.9],
+                            borderColor: 'rgb(54, 162, 235)',
+                            backgroundColor: 'rgba(54, 162, 235, 0.5)',
+                            tension: 0.1
+                        }]
+                    },
+                    options: { maintainAspectRatio: false }
+                }
+            },
+            {
+                id: 15,
+                errorRate: 79,
+                question: 'A área a ser reservada para conservação é, em km², de:',
+                options: [ { text: '1250√3', correct: false }, { text: '1250√3 / 3', correct: true }, { text: '2500√3', correct: false }, { text: '750√3', correct: false } ],
+                resolution: 'Usando a tangente, tan(30°) = cateto oposto (AC) / cateto adjacente (50). Assim, AC = 50 * (√3/3). A área do triângulo é (base * altura) / 2 = (50 * 50√3/3) / 2 = 1250√3/3 km².',
+                hint: 'Lembre-se da fórmula da área do triângulo (base x altura / 2) e use as relações trigonométricas (SOH CAH TOA) para encontrar a altura (cateto AC).',
+                svgContent: `
+                    <svg viewBox="0 0 220 120" style="max-width: 350px; width: 100%; height: auto;">
+                        <polygon points="10,110 210,110 10,10" style="fill:none;stroke:black;stroke-width:2" />
+                        <rect x="10" y="100" width="10" height="10" style="stroke:black;stroke-width:1;fill:none;" />
+                        <text x="95" y="105" font-family="Verdana" font-size="10">50 km</text>
+                        <text x="180" y="100" font-family="Verdana" font-size="10">30°</text>
+                        <text x="5" y="10" font-family="Verdana" font-size="12" font-weight="bold">C</text>
+                        <text x="5" y="115" font-family="Verdana" font-size="12" font-weight="bold">A</text>
+                        <text x="210" y="115" font-family="Verdana" font-size="12" font-weight="bold">B</text>
+                    </svg>
+                `
+            },
+            {
+                id: 20,
+                errorRate: 84,
+                question: 'Um cientista está analisando o comportamento populacional de algumas bactérias que respeitam uma função do tipo f(x)=a^x, com 0 < a < 1. O gráfico que o cientista deve criar é:',
+                options: [ { text: 'Uma reta crescente', correct: false }, { text: 'Uma parábola com concavidade para cima', correct: false }, { text: 'Uma curva crescente que passa por (0,1)', correct: false }, { text: 'Uma curva decrescente que passa por (0,1)', correct: true } ],
+                resolution: "Funções exponenciais do tipo f(x)=a^x, onde a base 'a' está entre 0 e 1, são sempre decrescentes e interceptam o eixo y no ponto (0, 1).",
+                hint: 'Uma função exponencial com base entre 0 e 1 (como 1/2, 1/3) sempre diminui de valor à medida que x aumenta. O que acontece quando x=0?'
+            },
+            {
+                id: 23,
+                errorRate: 80,
+                question: 'De acordo com o gráfico, a maior variação na produção de leite no Brasil em relação ao ano anterior foi em:',
+                options: [ { text: '2014', correct: true }, { text: '2015', correct: false }, { text: '2019', correct: false }, { text: '2021', correct: false } ],
+                resolution: 'Analisando as variações anuais, o maior aumento absoluto na produção de leite ocorreu de 2013 para 2014.',
+                hint: 'Observe a altura das barras. Qual salto de uma barra para a seguinte representa o maior aumento na produção?',
+                chartConfig: {
+                    type: 'bar',
+                    data: {
+                        labels: ['2011', '2012', '2013', '2014', '2015', '2016', '2017', '2018', '2019', '2020', '2021', '2022'],
+                        datasets: [{
+                            label: 'Produção de Leite (litros)',
+                            data: [32100000, 32300000, 34200000, 35100000, 34600000, 33500000, 33300000, 33800000, 34800000, 35200000, 34900000, 34500000],
+                            backgroundColor: 'rgba(255, 159, 64, 0.7)',
+                            borderColor: 'rgb(255, 159, 64)',
+                            borderWidth: 1
+                        }]
+                    },
+                    options: { maintainAspectRatio: false, scales: { y: { beginAtZero: false } } }
+                }
+            },
+            {
+                id: 24,
+                htmlContent: `
+                    <table class="w-full text-sm text-left text-gray-500 rounded-lg overflow-hidden">
+                        <thead class="text-xs text-gray-700 uppercase bg-gray-200">
+                            <tr> <th scope="col" class="px-6 py-3">Categoria dos estudantes</th> <th scope="col" class="px-6 py-3 text-center">Quantidade</th> </tr>
+                        </thead>
+                        <tbody>
+                            <tr class="bg-white border-b"> <td class="px-6 py-4">Fizeram o trabalho completamente</td> <td class="px-6 py-4 text-center">8</td> </tr>
+                            <tr class="bg-gray-50 border-b"> <td class="px-6 py-4">Fizeram o trabalho incompletamente</td> <td class="px-6 py-4 text-center">6</td> </tr>
+                            <tr class="bg-white border-b"> <td class="px-6 py-4">Fizeram o trabalho incorretamente</td> <td class="px-6 py-4 text-center">4</td> </tr>
+                            <tr class="bg-gray-50"> <td class="px-6 py-4">Não fizeram o trabalho</td> <td class="px-6 py-4 text-center">2</td> </tr>
+                        </tbody>
+                    </table>
+                `,
+                errorRate: 98,
+                question: 'A tabela mostra o comportamento dos estudantes perante o trabalho. Sorteando três estudantes, qual a probabilidade de sortear, em qualquer ordem, um que fez o trabalho completo, um que não fez e um que fez incorretamente?',
+                options: [ { text: '64/1140', correct: true }, { text: '1/1140', correct: false }, { text: '3/20', correct: false }, { text: '14/20', correct: false } ],
+                resolution: 'O total de estudantes é 20. O número de maneiras de escolher 3 é C(20,3) = 1140. O número de maneiras de escolher 1 completo (8), 1 que não fez (2) e 1 incorreto (4) é 8 * 2 * 4 = 64. A probabilidade é 64/1140.',
+                hint: 'Probabilidade = (casos favoráveis) / (casos totais). Calcule o total de maneiras de escolher 3 alunos de 20, e depois o total de maneiras de escolher a combinação pedida.'
+            },
+            {
+                id: 8,
+                errorRate: 55,
+                question: 'Em uma equipe circense, 60% dos funcionários são costureiros e 40% trabalham como apoio. Entre os costureiros 60% são mulheres e na equipe de apoio elas representam 70%. Sabendo que o funcionário sorteado é um homem, qual a probabilidade de ser do setor de apoio?',
+                options: [ { text: '1/4', correct: false }, { text: '1/3', correct: true }, { text: '12/40', correct: false }, { text: '24/36', correct: false } ],
+                resolution: 'Considerando 100 funcionários, temos 36 homens no total (24 costureiros e 12 do apoio). Desses 36 homens, 12 são do apoio. Portanto, a probabilidade é 12/36, que simplifica para 1/3.',
+                hint: "A pergunta diz 'sabendo que o funcionário sorteado é um homem'. Isso restringe o universo total. Primeiro, calcule o número total de homens na equipe."
+            }
+        ];
+
+        // --- DOM Elements ---
+        const startScreen = document.getElementById('start-screen');
+        const playerNameInput = document.getElementById('player-name');
+        const startGameBtn = document.getElementById('start-game-btn');
+        const gameContainer = document.getElementById('game-container');
+        const gameBoard = document.getElementById('game-board');
+        const modal = document.getElementById('question-modal');
+        const submitBtn = document.getElementById('submit-answer');
+        const completionMessage = document.getElementById('completion-message');
+
+        // --- Game State ---
+        let playerName = '';
+        let currentCardElement = null;
+        let currentQuestion = null;
+        let correctAnswersCount = 0;
+        let activeChart = null;
+        
+        // --- Game Logic ---
+        startGameBtn.addEventListener('click', () => {
+            playerName = playerNameInput.value.trim();
+            if (playerName === '') {
+                playerName = 'Campeão(ã)';
+            }
+            startScreen.style.display = 'none';
+            gameContainer.classList.remove('hidden');
+            createBoard();
+        });
+
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        function createBoard() {
+            gameBoard.innerHTML = '';
+            const shuffledData = shuffle([...gameData]);
+            
+            shuffledData.forEach(item => {
+                const card = document.createElement('div');
+                card.classList.add('card');
+                card.dataset.id = item.id;
+
+                card.innerHTML = `
+                    <div class="card-face card-front">
+                        <h3 class="card-front-title">SAEB/SAEBE 2025</h3>
+                    </div>
+                    <div class="card-face card-back">
+                       <h3 class="font-bold text-xl">Questão ${item.id}</h3>
+                       <p class="text-sm text-red-500">${item.errorRate}% de erros</p>
+                    </div>
+                `;
+                
+                card.addEventListener('click', () => handleCardClick(card, item));
+                gameBoard.appendChild(card);
+            });
+        }
+        
+        function handleCardClick(cardElement, questionData) {
+            if (cardElement.classList.contains('correct') || cardElement.classList.contains('flipped')) return;
+            
+            currentCardElement = cardElement;
+            currentQuestion = questionData;
+            
+            currentCardElement.classList.add('flipped');
+            
+            setTimeout(() => {
+                openModal(questionData);
+            }, 600);
+        }
+
+        function openModal(questionData) {
+            document.getElementById('modal-title').textContent = `Questão ${questionData.id}`;
+            document.getElementById('modal-errors').textContent = `Taxa de erro: ${questionData.errorRate}%`;
+            
+            const visualContainer = document.getElementById('modal-visual-container');
+            const chartCanvas = document.getElementById('modal-chart');
+            const htmlContentDiv = document.getElementById('modal-html-content');
+
+            // Reset visual elements
+            if (activeChart) {
+                activeChart.destroy();
+                activeChart = null;
+            }
+            chartCanvas.style.display = 'none';
+            htmlContentDiv.style.display = 'none';
+            htmlContentDiv.innerHTML = '';
+            visualContainer.style.display = 'block';
+
+            if (questionData.chartConfig) {
+                chartCanvas.style.display = 'block';
+                const ctx = chartCanvas.getContext('2d');
+                activeChart = new Chart(ctx, questionData.chartConfig);
+            } else if (questionData.svgContent || questionData.htmlContent) {
+                htmlContentDiv.style.display = 'block';
+                htmlContentDiv.innerHTML = questionData.svgContent || questionData.htmlContent;
+            } else {
+                visualContainer.style.display = 'none';
+            }
+
+            document.getElementById('modal-question').textContent = questionData.question;
+            
+            const optionsContainer = document.getElementById('modal-options');
+            optionsContainer.innerHTML = '';
+            
+            const shuffledOptions = shuffle([...questionData.options]);
+            
+            shuffledOptions.forEach((option, index) => {
+                const optionId = `option-${index}`;
+                const div = document.createElement('div');
+                div.innerHTML = `
+                    <input type="radio" id="${optionId}" name="answer" value="${option.correct}" class="hidden">
+                    <label for="${optionId}" class="option-label">${option.text}</label>
+                `;
+                optionsContainer.appendChild(div);
+            });
+            
+            document.getElementById('modal-hint').style.display = 'none';
+            document.getElementById('modal-hint').innerHTML = `<strong>Dica:</strong> ${questionData.hint}`;
+            document.getElementById('modal-resolution').style.display = 'none';
+            document.getElementById('modal-resolution').innerHTML = `<strong>Resolução:</strong> ${questionData.resolution}`;
+            
+            submitBtn.textContent = 'Responder';
+            submitBtn.onclick = checkAnswer;
+            
+            modal.style.display = 'flex';
+        }
+
+        function checkAnswer() {
+            const selectedOption = document.querySelector('input[name="answer"]:checked');
+            if (!selectedOption) {
+                alert('Por favor, selecione uma alternativa.');
+                return;
+            }
+
+            const isCorrect = selectedOption.value === 'true';
+
+            if (isCorrect) {
+                document.getElementById('modal-hint').style.display = 'none';
+                document.getElementById('modal-resolution').style.display = 'block';
+                submitBtn.textContent = 'Correto!';
+                submitBtn.onclick = closeModalAndKeepCorrect;
+            } else {
+                document.getElementById('modal-hint').style.display = 'block';
+                submitBtn.textContent = 'Entendi, Tentar Novamente';
+                submitBtn.onclick = closeModalAndReset;
+            }
+        }
+        
+        function closeModalAndKeepCorrect() {
+            modal.style.display = 'none';
+            const backFace = currentCardElement.querySelector('.card-back');
+            backFace.innerHTML = `
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span class="font-bold mt-2">Correto!</span>`;
+            backFace.classList.add('card-back-correct');
+            currentCardElement.classList.add('correct');
+            
+            correctAnswersCount++;
+            if (correctAnswersCount === gameData.length) {
+                completionMessage.textContent = `Parabéns, ${playerName}! Você completou todas as questões!`;
+                completionMessage.classList.remove('hidden');
+            }
+        }
+
+        function closeModalAndReset() {
+            modal.style.display = 'none';
+            currentCardElement.classList.remove('flipped');
+            
+            setTimeout(() => {
+                shuffleRemainingCards();
+            }, 800);
+        }
+        
+        function shuffleRemainingCards() {
+            const allCards = Array.from(gameBoard.children);
+            let remainingCards = allCards.filter(c => !c.classList.contains('correct'));
+            
+            remainingCards = shuffle(remainingCards);
+
+            const newOrderMap = {};
+            allCards.forEach((c, i) => newOrderMap[i] = c);
+
+            let remainingIndex = 0;
+            for(let i = 0; i < allCards.length; i++){
+                if(!allCards[i].classList.contains('correct')){
+                   newOrderMap[i] = remainingCards[remainingIndex];
+                   remainingIndex++;
+                }
+            }
+            
+            gameBoard.innerHTML = '';
+            Object.values(newOrderMap).forEach(card => gameBoard.appendChild(card));
+        }
+
+    </script>
+
+</body>
+</html>
+
